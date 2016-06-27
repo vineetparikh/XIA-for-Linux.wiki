@@ -10,7 +10,7 @@ The U4ID principal allows XIP packets to be encapsulated into the payload of UDP
 
 ===Design===
 
-The U4ID principal is similar in theory to protocols such as 6in4, which encapsulates IPv6 packets into the payload of IPv4 packets for backwards compatibility, and L2TP, which encapsulates data into UDP datagrams to support VPNs. The goal is to allow XIA to interoperate with TCP/IP by using encapsulation.
+The U4ID principal is similar in theory to protocols such as 6in4, which encapsulates IPv6 packets into the payload of IPv4 packets for backwards-compatibility, and L2TP, which encapsulates data into UDP datagrams to support VPNs. The goal is to allow XIA to interoperate with TCP/IP by using encapsulation.
 
 However, U4ID tunnels are slightly different than the tunnels used in 6in4 and L2TP. Those tunnels have some associated state and are constructed as part of an agreement by the hosts at the ends of the tunnel. However, U4ID tunnels are implicit in the network. A host can locally add a tunnel destination (and optionally, a tunnel source), but there is no agreement to set-up an explicit tunnel between hosts. Therefore, it's possible for a packet to be sent via a tunnel source without knowing whether the tunnel destination actually exists.
 
@@ -131,3 +131,11 @@ The X4ID principal leverages IP's routing table to forward XIDs. In other words,
 Status: ''not yet documented''.
 
 The LPM principal populates its routing tables with information from BGP sessions directly, which allows greater routing power similar to the X4ID principal, and eliminates the need to depend on the TCP/IP stack.
+
+===Design===
+
+The Longest-Prefix Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP and Serval identifiers, as this principal has been written in Serval. The LPM XID is a typed string of bits which XIA routers must match against a trie at each hop, similar to CIDR's functionality. Such usage allows for the integration of more memory and time-efficient methods of routing, such as prefix aggregation. 
+
+X4ID principals are typically perfect for dual-stack hosts. However, they also perpetuate a dependency on the IP stack which may be undesirable if hosts only want to tap into the BGP sessions. By using the LPM principal, one can directly populate the forwarding table with BGP routes, similarly to how MPLS uses BGP to populate ITS forwarding tables.
+
+Eventually, we expect that more intrinsically secure protocols will be in place to replace X4ID and LPM in this way, in line with other benefits to XIA. However, currently X4ID AND LPM can be used to globally bootstrap interoperability between XIA hosts and non-XIA hosts.
