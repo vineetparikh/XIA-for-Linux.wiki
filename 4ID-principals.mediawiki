@@ -134,7 +134,7 @@ The LPM principal populates its routing tables with information from BGP session
 
 ===Design===
 
-The Longest-Prefix Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP and Serval identifiers, as this principal has been written in Serval. The LPM XID is a typed string of bits which XIA routers must match against a trie at each hop, similar to CIDR's functionality. Such usage allows for the integration of more memory and time-efficient methods of routing, such as prefix aggregation. 
+The Longest-Prefix Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP identifiers. The LPM XID is a typed string of bits which XIA routers must match against a trie at each hop, similar to CIDR's functionality. Such usage allows for the integration of more memory and time-efficient methods of routing, such as prefix aggregation. 
 
 X4ID principals are typically perfect for dual-stack hosts. However, they also perpetuate a dependency on the IP stack which may be undesirable if hosts only want to tap into the BGP sessions. By using the LPM principal, one can directly populate the forwarding table with BGP routes, similarly to how MPLS uses BGP to populate ITS forwarding tables.
 
