@@ -128,7 +128,9 @@ The X4ID principal leverages IP's routing table to forward XIDs. In other words,
 
 ==LPM==
 Status: ''implemented''.
+
 The LPM principal populates its routing tables with information from BGP sessions directly, which allows greater routing power similar to the X4ID principal, and eliminates the need to depend on the TCP/IP stack.
+
 ===Design===
 The Longest-Prefix-Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP identifiers. The LPM XID is a typed string of bits which XIA routers must match against a list of prefixes at each hop, similar to CIDR's functionality. Such usage enables XIA to reuse the routing infrastructure of IP.
 Here’s how it works to start. Given a prefix of 100 bits (call this prefix “A”), a prefix of 101 bits, with the first 100 matching prefix “A” (prefix “B”), and a 50-bit prefix with the first 50 bits of prefix “A” (port “C”), packets with information and an address to send that information to are sorted. Let’s take one scenario in which a packet could be sent to either prefix A or prefix B, depending on the address which it possesses. An XID in a packet which matches the first 101 bits of prefix B, for instance, will be routed to prefix B. However, what if a packet which matches the first 100 bits of prefix A (i.e. matching the first 100 bits of both A and B) is sent, yet its 101st bit doesn’t match prefix B’s? The answer is simple: we forward the packet according to the longest prefix in the routing table that matches the XID prefix.
