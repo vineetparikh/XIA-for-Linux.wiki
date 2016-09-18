@@ -127,7 +127,7 @@ Status: ''not yet implemented''.
 The X4ID principal leverages IP's routing table to forward XIDs. In other words, routers forward X4IDs by directly looking up the corresponding IP address in the IP routing table. In this way, XIA can leverage the IP routing infrastructure such as BGP sessions.
 
 ==LPM==
-Status: ' 'implemented' '.
+Status: ''implemented''.
 The LPM principal populates its routing tables with information from BGP sessions directly, which allows greater routing power similar to the X4ID principal, and eliminates the need to depend on the TCP/IP stack.
 ===Design===
 The Longest-Prefix-Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP identifiers. The LPM XID is a typed string of bits which XIA routers must match against a list of prefixes at each hop, similar to CIDR's functionality. Such usage enables XIA to reuse the routing infrastructure of IP.
