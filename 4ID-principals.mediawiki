@@ -179,8 +179,8 @@ If you use tcpdump to capture the UDP packets that are sent between the two cont
 
 We will use "xia1” and "xia2” as the hosts running the echo server. Therefore, start "xia1" & “xia2” running from within the xlxc directory, in new terminal windows:
 
-# ruby xlxc-start.rb -n xia1
-# ruby xlxc-start.rb -n xia2
+ # ruby xlxc-start.rb -n xia1
+ # ruby xlxc-start.rb -n xia2
 
 Log-in with the username ''root''. No password should be required. Each of these containers should have their own terminal window (which will be, for the purpose of example, designated “terminal0", “terminal1”, and “terminal2”)
 
@@ -193,24 +193,24 @@ Then, try creating and starting the containers over again.
 
 Next, populate the LPM routing table. For this exercise, we’ll be using two different types of prefixes (10 bits and 20 bits respectively). Let’s call these “prefix A” and “prefix B” respectively.
 
-# xip lpm addlocal 0x90b 10  - run this in terminal 1
-# xip lpm addlocal 0x90be5 20 - run this in terminal 2
+ # xip lpm addlocal 0x90b 10  - run this in terminal 1
+ # xip lpm addlocal 0x90be5 20 - run this in terminal 2
 
 These “local” entries allow the routed packets from the client to be confirmed with the servers. We will later add routes within the xia0 container, which will route packets from the client to these servers depending on the prefix.
 
 For each terminal, we will need to make sure that the HID principal is loaded from the XIA stack. Therefore, in each terminal, run:
 
-# modprobe xia_ppal_hid
-# xip hid new (xia0/xia1/xia2)_hid_file
-# xip hid add (filename)
+ # modprobe xia_ppal_hid
+ # xip hid new (xia0/xia1/xia2)_hid_file
+ # xip hid add (filename)
 
 This will allow you to view the HID of each container within its respective terminal using the command:
 
-# xip hid showaddrs
+ # xip hid showaddrs
 
 And it also allows you to (if the container’s neighbors have HIDs) view the HIDs of the neighbors as well, with the command
 
-# xip hid showneighs
+ # xip hid showneighs
 
 Finally, create two files: server_address_1.txt (for xia1) and server_address_2.txt (for xia2). These contain the addresses of the server listening instance. Each address will be a DAG consisting of two nodes: a LPM and an XDP. The LPM XID format is four bytes for the IP address, followed by two bytes for a port number, followed by fourteen bytes of zeros. Therefore, an example LPM above combined with an HID that represents the server instance for xia1 would be:
 
@@ -244,7 +244,7 @@ We will use ''xia0'' as the host running the echo client. Therefore, start ''xia
 
 Next, populate the LPM routing table. This can be done using the HIDs of xia1 and xia2, which can be acquired within the respective shells through “showaddrs.” We will add routes to the xia0 routing table in this case. For example, a route to xia1 would be:
 
-# xip lpm addroute 0x90b0000000000000000000000000000000000000 10 \gw hid-8b9c0c5f2434a1010a7ce9a8bb768dd8bb054a63
+ # xip lpm addroute 0x90b0000000000000000000000000000000000000 10 \gw hid-8b9c0c5f2434a1010a7ce9a8bb768dd8bb054a63
 
 Finally, create three address files. The first two files should exactly match the files created in the previous section. The third file, client_address.txt, should contain the address of the echo client. This address will be a DAG consisting of two nodes: a LPM and an HID. Our example LPM above combined with an HID that represents the client instance would be (note the 'b' at the end of the XDP, whereas the server XDP in server_address.txt contained an 'a' at the end instead):
 
@@ -261,10 +261,10 @@ We can then enter text strings or files to be echoed. Later on, we can use the W
 
 Afterwards, we can show the records of saved forwarding decisions using the command. If run after packets flow, this will depict all of the saved forwarding decisions (if run before, the cache will be empty since no forwarding occurred)
 
-$ sudo xip dst show
+ $ sudo xip dst show
 
 Let’s next try to add a longer prefix to this routing table. Instead of 20 bits, we will use a 40 bit prefix, where the first 20 bits match the 20 bits of prefix B. Let’s call this “prefix C.”
 
-# xip lpm addlocal 0x90be51295d 40
+ # xip lpm addlocal 0x90be51295d 40
 
 At this point, the routing table will not keep the saved forwarding decisions, simply because it would be unclear if prefix B or prefix C would be the longer match.
