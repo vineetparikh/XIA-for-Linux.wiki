@@ -129,23 +129,16 @@ The X4ID principal leverages IP's routing table to forward XIDs. In other words,
 ==LPM==
 Status: ''implemented''.
 
-The LPM principal populates its routing tables with information from BGP sessions directly, which allows greater routing power similar to the X4ID principal, and eliminates the need to depend on the TCP/IP stack.
+The LPM principal allows forwarding based on longest prefix matching. In the future, the LPM principal could populate its routing tables with information from BGP sessions directly, which allows greater routing power similar to the X4ID principal, and eliminates the need to depend on the TCP/IP stack.
 
 ===Design===
-The Longest-Prefix-Matching principal (or LPM principal) is largely a way to support the longest-prefix matching commonly used in IP identifiers. The LPM XID is a typed string of bits which XIA routers must match against a list of prefixes at each hop, similar to CIDR's functionality. Such usage enables XIA to reuse the routing infrastructure of IP.
-Here’s how it works to start. Given a prefix of 100 bits (call this prefix “A”), a prefix of 101 bits, with the first 100 matching prefix “A” (prefix “B”), and a 50-bit prefix with the first 50 bits of prefix “A” (port “C”), packets with information and an address to send that information to are sorted. Let’s take one scenario in which a packet could be sent to either prefix A or prefix B, depending on the address which it possesses. An XID in a packet which matches the first 101 bits of prefix B, for instance, will be routed to prefix B. However, what if a packet which matches the first 100 bits of prefix A (i.e. matching the first 100 bits of both A and B) is sent, yet its 101st bit doesn’t match prefix B’s? The answer is simple: we forward the packet according to the longest prefix in the routing table that matches the XID prefix.
-Now considering prefix C, what would happen if a packet containing an XID was sent whose first 101 bits matched the 101 bits of prefix B? It would match:
 
-The first 100 bits of both A 
+The LPM principal is largely a way to support the longest prefix matching commonly used in IP identifiers. The LPM XID is a typed string of bits which XIA routers must match against a list of prefixes. Such usage enables XIA to reuse the routing infrastructure of IP, although LPM supports prefixes up to and including 160 bits in length.
+To do a longest prefix match, the LPM principal uses a special forwarding information base, such as a binary tree or a poptrie. When a packet is to be forwarded and there are multiple matches in the FIB, the FIB entry whose prefix has the longest match with the LPM XID in the packet will be selected. 
 
-All 101 bits of prefix B
-
-The 50 bits of prefix C (as those were the first 50 bits of prefix A).
-
-
-However, the term “longest-prefix match” truly comes into play here. Given multiple matches in terms of prefix, the prefix whose address has the longest matching prefix with the packet will be selected. In this case, prefix B is selected for the packet. If a shorter packet (with an address length of 50 bits, matching all three) is done, since all three match, the principal will default to “shortest-prefix match” as a last resort, causing the shorter packet to be routed to XID C in that case.
 ===Use===
-The basic use of the LPM principal using the xip application is available on the [https://github.com/AltraMayor/XIA-for-Linux/wiki/How-to-set-up#LPM_Principal How to set-up] page.
+
+The basic use of the LPM principal using the `xip` application is available on the [https://github.com/AltraMayor/XIA-for-Linux/wiki/How-to-set-up#LPM_Principal How to set-up] page.
 
 Once you understand the basics of the LPM principal from the above link, we can illustrate how the LPM principal works using two other applications:
 
@@ -160,72 +153,62 @@ On the host, we need to create three Linux XIA containers. Navigate to the xlxc 
 
  # ruby xlxc-net.rb -n xia -s 3  --create -t star
 
-This creates a “Y” topology of three XIA hosts, where a container named ''xia0'' is connected to the host via the Ethernet bridge ''xia0br'', and where the host is connected to a container named ''xia1'' via the Ethernet bridge ''xia1br,” as well as to a second container named “xia2” via the Ethernet bridge “xia2br.” Notice that they are not on the same LAN or network, so in order for them to communicate, the packets must pass through the host.
+This creates a “Y” topology of three XIA guests, where the host is connected to a container named ''xia0'' via the Ethernet bridge ''xia0br'', to a container named ''xia1'' via the Ethernet bridge ''xia1br,” as well as a container named “xia2” via the Ethernet bridge “xia2br.” Notice that they are not on the same LAN segment, so in order for them to communicate, the packets must pass through the host.
 
-We also need to load the appropriate XIA principals (LPM and XDP):
+We also need to load the appropriate XIA principals (LPM, XDP, and HID):
 
  # modprobe xia_ppal_lpm
  # modprobe xia_ppal_xdp
+ # modprobe xia_ppal_hid
 
-If you want to view the packets that will be transmitted between the containers, you can use tcpdump on one of the bridge devices to capture the packet traces and then use [https://github.com/AltraMayor/XIA-for-Linux/wiki/Debugging-the-Linux-kernel#Wireshark_with_XIA_support Wireshark] to view them graphically:
+If you want to view the packets that will be transmitted between the containers, you can use `tcpdump` on one of the bridge devices to capture the packet traces and then use [https://github.com/AltraMayor/XIA-for-Linux/wiki/Debugging-the-Linux-kernel#Wireshark_with_XIA_support Wireshark] to view them graphically:
 
  # tcpdump -i xia0br -w lpm_capture.log
  (follow sections below to send packets; once sent, quit tcpdump using Ctrl + C)
- # wireshark lpm_capture.log
-
-If you use tcpdump to capture the UDP packets that are sent between the two containers, and if you enable UDP checksum validation in Wireshark, then you may notice that the UDP checksums appear to be incomplete. However, this is due to [http://wiki.wireshark.org/CaptureSetup/Offloading checksum offloading], and is a false error.
+ $ wireshark lpm_capture.log
 
 ==== Server Container Configuration ====
 
-We will use "xia1” and "xia2” as the hosts running the echo server. Therefore, start "xia1" & “xia2” running from within the xlxc directory, in new terminal windows:
+We will use ''xia1” and xia2” as the hosts running the echo server. Therefore, start ''xia1'' & “xia2” running from within the xlxc directory, in new terminal windows:
 
  # ruby xlxc-start.rb -n xia1
  # ruby xlxc-start.rb -n xia2
 
-Log-in with the username ''root''. No password should be required. Each of these containers should have their own terminal window (which will be, for the purpose of example, designated “terminal0", “terminal1”, and “terminal2”)
-
-There is currently a bug within lxc, which may prevent the containers from starting. If this happens, here is the solution:
-In the xlxc directory, go into the file xlxc.rb and look for the constant named LXC_CONFIG_TEMPLATE.
-Add a line at the end of that string with this: lxc.aa_allow_incomplete = 1
+Log-in with the username ''root''. No password should be required. Each of these containers should have their own terminal window (which will be, for the purpose of example, designated “terminal0” (for xia0), “terminal1”, and “terminal2”).
+There is currently a bug within `lxc`, which may prevent the containers from starting. If this happens, here is the solution:
+In the xlxc directory, go into the file xlxc.rb and look for the constant named `LXC_CONFIG_TEMPLATE`.
+Add a line at the end of that string with this: `lxc.aa_allow_incomplete = 1`
 Then, try creating and starting the containers over again.
-
-
 
 Next, populate the LPM routing table. For this exercise, we’ll be using two different types of prefixes (10 bits and 20 bits respectively). Let’s call these “prefix A” and “prefix B” respectively.
 
- # xip lpm addlocal 0x90b 10  - run this in terminal 1
- # xip lpm addlocal 0x90be5 20 - run this in terminal 2
+ # xip lpm addlocal 0x90b 10     # Run this in terminal 1.
+ # xip lpm addlocal 0x90be5 20 # Run this in terminal 2.
 
 These “local” entries allow the routed packets from the client to be confirmed with the servers. We will later add routes within the xia0 container, which will route packets from the client to these servers depending on the prefix.
 
 For each terminal, we will need to make sure that the HID principal is loaded from the XIA stack. Therefore, in each terminal, run:
 
- # modprobe xia_ppal_hid
- # xip hid new (xia0/xia1/xia2)_hid_file
- # xip hid add (filename)
+ # xip hid new (xia0/xia1/xia2)
+ # xip hid add (xia0/xia1/xia2)
 
-This will allow you to view the HID of each container within its respective terminal using the command:
+The host does not need to be assigned an HID. This will allow you to view the HID of each container within its respective terminal using the command:
 
  # xip hid showaddrs
-
 And it also allows you to (if the container’s neighbors have HIDs) view the HIDs of the neighbors as well, with the command
 
  # xip hid showneighs
 
 Finally, create two files: server_address_1.txt (for xia1) and server_address_2.txt (for xia2). These contain the addresses of the server listening instance. Each address will be a DAG consisting of two nodes: a LPM and an XDP. The LPM XID format is four bytes for the IP address, followed by two bytes for a port number, followed by fourteen bytes of zeros. Therefore, an example LPM above combined with an HID that represents the server instance for xia1 would be:
 
-'''server_address_1.txt'''
-
+''server_address_1.txt''
 lpm-0a90b0000000000000000000000000000000000000/10:
-
 hid-8b9c0c5f2434a1010a7ce9a8bb768dd8bb054a63
 
 For xia2, it could be:
 
 “server_address_2.txt”
-
 lpm-0a90be5000000000000000000000000000000000/20:
-
 hid-64d82cd6e05ec45c5edea8c61d5f4f26b4e2c0d8
 
 We now have running containers, the net-echo application, LPM instances in the local routing table, and the addresses of the server instances. We are now ready to run the net-echo server application for both server containers
@@ -248,23 +231,25 @@ Next, populate the LPM routing table. This can be done using the HIDs of xia1 an
 
 Finally, create three address files. The first two files should exactly match the files created in the previous section. The third file, client_address.txt, should contain the address of the echo client. This address will be a DAG consisting of two nodes: a LPM and an HID. Our example LPM above combined with an HID that represents the client instance would be (note the 'b' at the end of the XDP, whereas the server XDP in server_address.txt contained an 'a' at the end instead):
 
-'''client_address.txt'''
+''client_address.txt''
 
  lpm-0a00020235d50000000000000000000000000000-1:
  xdp-007f4e38904e83634acc7e1340ef7665e3f1f57b-0
 
 We now have a running container, the net-echo application, a LPM instance in the local routing table, and the addresses of the server and client instance. We are now ready to run the net-echo client application:
 
- # ecli datagram xip client_address.txt (server filename)
+  # ecli datagram xip client_address.txt (server filename)
 
 We can then enter text strings or files to be echoed. Later on, we can use the Wireshark trace to see which packets went where.
 
 Afterwards, we can show the records of saved forwarding decisions using the command. If run after packets flow, this will depict all of the saved forwarding decisions (if run before, the cache will be empty since no forwarding occurred)
 
- $ sudo xip dst show
+ # xip dst show
 
 Let’s next try to add a longer prefix to this routing table. Instead of 20 bits, we will use a 40 bit prefix, where the first 20 bits match the 20 bits of prefix B. Let’s call this “prefix C.”
 
  # xip lpm addlocal 0x90be51295d 40
 
-At this point, the routing table will not keep the saved forwarding decisions, simply because it would be unclear if prefix B or prefix C would be the longer match.
+At this point, the routing table will not keep the saved forwarding decisions, simply because it would be unclear if prefix B or prefix C would be the longer match. If we shoe the DST table again, it will be empty:
+
+ # xip dst show
